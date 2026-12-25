@@ -1,7 +1,22 @@
 import SwiftUI
 import UIKit
 
+extension Notification.Name {
+    static let mansokhatiKeyboardWillAppear =
+        Notification.Name("mansokhatiKeyboardWillAppear")
+}
+
 final class KeyboardViewController: UIInputViewController {
+    // The keyboard process stays alive between uses, so SwiftUI's onAppear
+    // does not fire again when switching back to this keyboard. Post a
+    // notification on every appearance so the view reloads the history
+    // without the user tapping the refresh button.
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        NotificationCenter.default.post(
+            name: .mansokhatiKeyboardWillAppear, object: nil)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -44,6 +59,14 @@ struct KeyboardView: View {
 
     @State private var items: [ClipItem] = SharedStore.load()
     @State private var favoritesOnly = false
+
+    private func captureAndReload() {
+        if UIPasteboard.general.hasStrings,
+           let text = UIPasteboard.general.string {
+            SharedStore.add(text: text)
+        }
+        items = SharedStore.load()
+    }
 
     private var visibleItems: [ClipItem] {
         items.filter { !favoritesOnly || $0.isFavorite }
@@ -147,12 +170,10 @@ struct KeyboardView: View {
                 }
             }
         }
-        .onAppear {
-            if UIPasteboard.general.hasStrings,
-               let text = UIPasteboard.general.string {
-                SharedStore.add(text: text)
-            }
-            items = SharedStore.load()
+        .onAppear { captureAndReload() }
+        .onReceive(NotificationCenter.default.publisher(
+            for: .mansokhatiKeyboardWillAppear)) { _ in
+            captureAndReload()
         }
     }
 }

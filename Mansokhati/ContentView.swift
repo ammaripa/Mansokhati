@@ -17,9 +17,6 @@ final class ClipStore: ObservableObject {
         if UIPasteboard.general.hasStrings,
            let text = UIPasteboard.general.string {
             SharedStore.add(text: text)
-        } else {
-            // Still publish the current history so the keyboard sees it.
-            SharedStore.save(SharedStore.load())
         }
         reload()
     }
@@ -73,9 +70,6 @@ struct ContentView: View {
             if phase == .active {
                 store.captureCurrentClipboard()
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-            store.captureCurrentClipboard()
         }
     }
 }

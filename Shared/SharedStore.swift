@@ -55,10 +55,14 @@ enum SharedStore {
 
     static func load() -> [ClipItem] {
         let local = decode(fileURL.flatMap { try? Data(contentsOf: $0) })
-        let transport = decode(
+        // Only extensions read the transport. The main app is the source
+        // of truth, and reading a pasteboard written by another process
+        // can trigger iOS paste-permission handling that hangs launch.
+        let isExtension = Bundle.main.bundlePath.hasSuffix(".appex")
+        let transport = isExtension ? decode(
             UIPasteboard(name: transportName, create: false)?
                 .data(forPasteboardType: transportType)
-        )
+        ) : nil
         let newest = [local, transport].compactMap { $0 }
             .max { $0.updatedAt < $1.updatedAt }
         return (newest?.items ?? []).sorted { $0.createdAt > $1.createdAt }

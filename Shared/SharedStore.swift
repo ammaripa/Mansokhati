@@ -71,7 +71,6 @@ enum SharedStore {
             try? data.write(to: fileURL, options: [.atomic])
         }
         if let board = UIPasteboard(name: transportName, create: true) {
-            board.isPersistent = true
             board.setData(data, forPasteboardType: transportType)
         }
     }

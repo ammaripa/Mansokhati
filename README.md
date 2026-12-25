@@ -135,3 +135,7 @@
 2. من تبويب **Actions** شغّل **Build unsigned IPA**.
 3. بعد النجاح نزّل artifact باسم **Mansokhati-IPA** وبداخله `Mansokhati.ipa`.
 4. وقّع وثبّت الـ IPA بحساب Apple ID الخاص بك عبر AltStore أو SideStore (التوقيع المجاني ينتهي كل 7 أيام ويحتاج تجديدًا، وApp Groups قد لا تعمل مع الحساب المجاني — عندها الكيبورد والمشاركة لن يشاركا السجل مع التطبيق).
+
+---
+
+© Ammar Alrefaee — https://twitter.com/ammaripa

@@ -61,6 +61,9 @@ struct ContentView: View {
 
             ClipListView(store: store, favoritesOnly: true)
                 .tabItem { Label("المفضلة", systemImage: "star.fill") }
+
+            AboutView()
+                .tabItem { Label("حول", systemImage: "info.circle") }
         }
         .onAppear {
             store.reload()
@@ -290,5 +293,46 @@ struct AddClipView: View {
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
+    }
+}
+
+
+struct AboutView: View {
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Image(systemName: "doc.on.clipboard.fill")
+                    .font(.system(size: 64))
+                    .foregroundStyle(.tint)
+                Text("منسوخاتي")
+                    .font(.largeTitle.bold())
+                Text("سجل منسوخاتك ومفضلتك، دائمًا بيدك من الكيبورد.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                Divider()
+                    .padding(.vertical, 8)
+
+                VStack(spacing: 6) {
+                    Text("تطوير")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text("Ammar Alrefaee")
+                        .font(.title3.bold())
+                    Link(destination: URL(string: "https://twitter.com/ammaripa")!) {
+                        Label("@ammaripa", systemImage: "at")
+                            .font(.headline)
+                    }
+                }
+
+                Spacer()
+
+                Text("© Ammar Alrefaee — جميع الحقوق محفوظة")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(32)
+            .navigationTitle("حول")
+        }
     }
 }

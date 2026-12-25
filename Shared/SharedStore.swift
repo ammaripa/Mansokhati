@@ -84,6 +84,10 @@ enum SharedStore {
         guard !text.isEmpty else { return false }
 
         var items = load()
+        // Already at the top: do nothing. Saving here would rewrite the
+        // transport pasteboard, which fires UIPasteboard.changedNotification
+        // again and loops capture/save forever, hanging the app.
+        if items.first?.text == text { return false }
         if let index = items.firstIndex(where: { $0.text == text }) {
             var existing = items.remove(at: index)
             existing.createdAt = Date()

@@ -17,6 +17,22 @@ final class KeyboardViewController: UIInputViewController {
             name: .mansokhatiKeyboardWillAppear, object: nil)
     }
 
+    private var allDocumentText: String {
+        (textDocumentProxy.documentContextBeforeInput ?? "")
+            + (textDocumentProxy.selectedText ?? "")
+            + (textDocumentProxy.documentContextAfterInput ?? "")
+    }
+
+    private func deleteAllDocumentText() {
+        let afterCount = textDocumentProxy.documentContextAfterInput?.count ?? 0
+        if afterCount > 0 {
+            textDocumentProxy.adjustTextPosition(byCharacterOffset: afterCount)
+        }
+        for _ in 0..<allDocumentText.count {
+            textDocumentProxy.deleteBackward()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -33,6 +49,48 @@ final class KeyboardViewController: UIInputViewController {
             },
             onNextKeyboard: { [weak self] in
                 self?.advanceToNextInputMode()
+            },
+            onSelectAll: { [weak self] in
+                guard let self else { return }
+                // iOS gives keyboards no API to highlight a selection in
+                // the host app, so Select All arms an internal state:
+                // Copy/Cut/Paste then act on the whole document.
+                let afterCount =
+                    self.textDocumentProxy.documentContextAfterInput?.count ?? 0
+                if afterCount > 0 {
+                    self.textDocumentProxy.adjustTextPosition(
+                        byCharacterOffset: afterCount)
+                }
+            },
+            onCopy: { [weak self] all in
+                guard let self else { return }
+                let text = all ? self.allDocumentText
+                    : (self.textDocumentProxy.selectedText ?? self.allDocumentText)
+                guard !text.isEmpty else { return }
+                UIPasteboard.general.string = text
+                SharedStore.add(text: text)
+            },
+            onCut: { [weak self] all in
+                guard let self else { return }
+                if !all, let selected = self.textDocumentProxy.selectedText,
+                   !selected.isEmpty {
+                    UIPasteboard.general.string = selected
+                    SharedStore.add(text: selected)
+                    self.textDocumentProxy.deleteBackward()
+                } else {
+                    let text = self.allDocumentText
+                    guard !text.isEmpty else { return }
+                    UIPasteboard.general.string = text
+                    SharedStore.add(text: text)
+                    self.deleteAllDocumentText()
+                }
+            },
+            onPaste: { [weak self] replaceAll in
+                guard let self,
+                      let text = UIPasteboard.general.string,
+                      !text.isEmpty else { return }
+                if replaceAll { self.deleteAllDocumentText() }
+                self.textDocumentProxy.insertText(text)
             }
         )
         .environment(\.layoutDirection, .rightToLeft)
@@ -46,7 +104,7 @@ final class KeyboardViewController: UIInputViewController {
             hostingController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             hostingController.view.topAnchor.constraint(equalTo: view.topAnchor),
             hostingController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            view.heightAnchor.constraint(equalToConstant: 280)
+            view.heightAnchor.constraint(equalToConstant: 330)
         ])
         hostingController.didMove(toParent: self)
     }
@@ -56,9 +114,31 @@ struct KeyboardView: View {
     let hasFullAccess: Bool
     let onInsert: (String) -> Void
     let onNextKeyboard: () -> Void
+    let onSelectAll: () -> Void
+    let onCopy: (Bool) -> Void
+    let onCut: (Bool) -> Void
+    let onPaste: (Bool) -> Void
 
     @State private var items: [ClipItem] = SharedStore.load()
     @State private var favoritesOnly = false
+    @State private var allSelected = false
+
+    private func toolbarButton(_ title: String, _ symbol: String,
+                               active: Bool = false,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(active ? Color.accentColor.opacity(0.35)
+                                     : Color.secondary.opacity(0.15))
+                )
+        }
+        .buttonStyle(.plain)
+    }
 
     private func captureAndReload() {
         if UIPasteboard.general.hasStrings,
@@ -100,6 +180,30 @@ struct KeyboardView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+
+            HStack(spacing: 8) {
+                toolbarButton("تحديد الكل", "selection.pin.in.out",
+                              active: allSelected) {
+                    allSelected.toggle()
+                    if allSelected { onSelectAll() }
+                }
+                toolbarButton("نسخ", "doc.on.doc") {
+                    onCopy(allSelected)
+                    allSelected = false
+                    captureAndReload()
+                }
+                toolbarButton("قص", "scissors") {
+                    onCut(allSelected)
+                    allSelected = false
+                    captureAndReload()
+                }
+                toolbarButton("لصق", "doc.on.clipboard") {
+                    onPaste(allSelected)
+                    allSelected = false
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
 
             if !hasFullAccess {
                 Text("فعّل Allow Full Access من الإعدادات > عام > لوحة المفاتيح > منسوخاتي عشان يظهر السجل هنا")

@@ -61,6 +61,13 @@ final class KeyboardViewController: UIInputViewController {
                     self.textDocumentProxy.adjustTextPosition(
                         byCharacterOffset: afterCount)
                 }
+                // Give immediate visible effect: the whole document is
+                // copied and saved, ready for Cut/Paste to act on it.
+                let text = self.allDocumentText
+                if !text.isEmpty {
+                    UIPasteboard.general.string = text
+                    SharedStore.add(text: text)
+                }
             },
             onCopy: { [weak self] all in
                 guard let self else { return }
@@ -129,6 +136,8 @@ struct KeyboardView: View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(
@@ -182,10 +191,13 @@ struct KeyboardView: View {
             .padding(.vertical, 8)
 
             HStack(spacing: 8) {
-                toolbarButton("تحديد الكل", "selection.pin.in.out",
+                toolbarButton(allSelected ? "تم التحديد ✓" : "تحديد الكل", "selection.pin.in.out",
                               active: allSelected) {
                     allSelected.toggle()
-                    if allSelected { onSelectAll() }
+                    if allSelected {
+                        onSelectAll()
+                        items = SharedStore.load()
+                    }
                 }
                 toolbarButton("نسخ", "doc.on.doc") {
                     onCopy(allSelected)
